@@ -6,7 +6,7 @@ usage: python round5.py OUT_DIR
 import sys
 from PIL import Image
 from pix import ramp, sheet
-from rig import Body, render, gif, curl_topper, FX, TEAR, TEAR_SH, ANGER
+from rig_r5 import Body, render, gif, curl_topper, FX, TEAR, TEAR_SH, ANGER  # frozen rig for round 5
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
 

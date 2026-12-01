@@ -53,6 +53,10 @@ frame = render(body, ramp('#c9b4ea'), dict(eyes='happy', mouth='grin', blush=2,
 - Secondary motion: draw top parts with a `topper(s, rows, top, r, tip)`; set `tip` per frame so the part lags: squash/launch `(0, 1)`, peak/fall `(0, -1)`, overshoot `(0, 1)`, sway left → `(1, 0)`.
 - Effects pop: set `pop=1` on the frame an effect first appears (1 px overshoot), then drop it.
 - When the rig changes, freeze the previous rig as `rig_rN.py` and point that round's script at it, so old renders still reproduce.
+- Partial-body acting: `dent=(side, height_frac, depth)` for a poke (touch reaction: dent → pushed away → rebound → giggle, with `fx=[('poke', side)]`); `melt=1..2` spreads the bottom rows (sad 1, gloomy 2, combine with lower `sy`).
+- Blink with in-betweens: open → `half` 50 ms → `blink` 70 ms → `half` 50 ms → open; add an occasional double blink.
+- Accessories drawn through `render(..., extras=fn)` get `(s, rows, top, bottom, pose)`; keep them low on the belly so they never meet the blush (blush sits on the eyes' bottom row).
+- Growth stages: keep the eye size fixed and shrink the body, so the baby's eyes are relatively bigger. Adult branches must differ in silhouette (check `silhouette()`), not only colour.
 
 ## Review loop (each pass)
 

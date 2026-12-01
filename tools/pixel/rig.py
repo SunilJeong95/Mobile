@@ -118,10 +118,42 @@ class Body:
                 k = int(srcx)
                 if 0 <= k < 32 and src[k] == '#':
                     px.add((x + off + OX, top + i))
-            xs = [x for x, y in px if y == top + i]
-            if xs:
-                rows[top + i] = (min(xs), max(xs))
-        return px, rows, top, bottom
+        return px, self._rows(px), top, bottom
+
+    @staticmethod
+    def _rows(px):
+        rows = {}
+        for x, y in px:
+            a, b = rows.get(y, (x, x))
+            rows[y] = (min(a, x), max(b, x))
+        return rows
+
+    def shape(self, sx=1.0, sy=1.0, lean=0, hop=0, melt=0, dent=None):
+        """mask + partial-body deformation.
+        melt: the bottom `melt` rows spread outward like a puddle (gloom, sadness).
+        dent: (side, height_frac, depth) a poke pushes that side in (side -1 left / +1 right)."""
+        px, rows, top, bottom = self.mask(sx, sy, lean, hop)
+        if melt:
+            add = set()
+            for y in range(bottom - melt + 1, bottom + 1):
+                k = melt - (bottom - y)          # widest at the bottom row
+                a, b = rows[y]
+                for d in range(1, k + 1):
+                    add.add((a - d, y)); add.add((b + d, y))
+            px |= add
+        if dent:
+            side, frac, depth = dent
+            yc = round(bottom - (bottom - top) * frac)
+            for y in range(yc - depth - 1, yc + depth + 2):
+                if y not in rows:
+                    continue
+                a, b = rows[y]
+                cut = depth + 1 - abs(y - yc)
+                if cut <= 0:
+                    continue
+                for d in range(cut):
+                    px.discard((b - d, y) if side > 0 else (a + d, y))
+        return px, self._rows(px), top, bottom
 
 
 def deform_eye(grid, sy):
@@ -136,10 +168,11 @@ def deform_eye(grid, sy):
 
 def render(body, r, pose, extras=None):
     """pose keys: sx, sy, lean, hop, eyes, look(dx,dy), mouth, blush, fx(list), tint,
-    face_dy, tip(dx,dy) secondary-motion offset of the topper, pop (fx appear overshoot)."""
+    face_dy, tip(dx,dy) secondary-motion offset of the topper, pop (fx appear overshoot),
+    melt (bottom spreads), dent (side, height_frac, depth) poke."""
     sx, sy = pose.get('sx', 1.0), pose.get('sy', 1.0)
     lean, hop = pose.get('lean', 0), pose.get('hop', 0)
-    px, rows, top, bottom = body.mask(sx, sy, lean, hop)
+    px, rows, top, bottom = body.shape(sx, sy, lean, hop, pose.get('melt', 0), pose.get('dent'))
     base = r['base']
     s = Sprite(CW, CH)
     for (x, y) in px:
@@ -343,3 +376,29 @@ def gif(frames, durations, path, scale=4, bg='#f4efe6'):
         b.alpha_composite(f.image().resize((W, H), Image.NEAREST))
         ims.append(b.convert('P', palette=Image.ADAPTIVE))
     ims[0].save(path, save_all=True, append_images=ims[1:], duration=durations, loop=0, disposal=2)
+
+
+def fx_poke(s, rows, top, bottom, side=1):
+    """impact ticks next to a poke dent."""
+    y = round(bottom - (bottom - top) * 0.55)
+    a, b = rows.get(y, rows[bottom])
+    x = b + 2 if side > 0 else a - 2
+    for dy, dx in ((-3, 1), (0, 2), (3, 1)):
+        for k in range(2):
+            s.set(x + (dx + k) * side, y + dy, FX_DARK)
+
+
+FX['poke'] = fx_poke
+
+
+def twin_curl_topper(s, rows, top, r, tip):
+    """two antenna curls at the ends of the top row (energetic adult form)."""
+    a, b = rows[top]
+    dx, dy = tip
+    base, sh = r['base'], r['sh']
+    h = 3 if dy < 0 else (1 if dy > 0 else 2)
+    for x0, out in ((a, -1), (b, 1)):
+        for j in range(1, h + 1):
+            s.set(x0 + (dx if j == h else 0), top - j, base)
+        s.set(x0 + out + dx, top - h - 1, base)
+        s.set(x0 + out + dx, top - h, sh)
