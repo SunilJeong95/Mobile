@@ -4,7 +4,17 @@ A pose = body (squash/stretch, lean, hop) + eyes (shape, look offset) + mouth + 
 Bodies are resampled from a hand-authored per-row width profile so curves stay even.
 """
 from PIL import Image
-from pix import Sprite, body_shade, shift, hex2rgb
+from pix import Sprite, body_shade, shift, hex2rgb, rgb2hex
+
+
+def mix(c, target, t):
+    a, b = hex2rgb(c), hex2rgb(target)
+    return rgb2hex(*(x + (y - x) * t for x, y in zip(a, b)))
+
+
+ANGER = ('#ff3b3b', 0.24)          # tint presets: blend toward a colour (works for any body hue)
+FEAR = ('#d8e6ff', 0.35)
+GLOOM = ('#6d6a80', 0.35)
 
 EYE = '#2b1f2e'
 SHINE = '#fffaf2'
@@ -12,7 +22,7 @@ TEAR = '#8fc3f0'
 TEAR_SH = '#5d93d6'
 BLUSH = '#f4a3a3'
 BLUSH_HOT = '#ee7f8a'
-HEART = '#f06a8a'
+HEART = '#e8456f'
 VEIN = '#e5484d'
 FX_DARK = '#6e5fa8'
 STAR = '#ffe27a'
@@ -36,7 +46,7 @@ EYES = {
     'wide':     ['EEE', 'EEE', 'EEE', 'EEE'],
     'glance':   ['...', 'LLL', 'EEE', '.E.'],
     'dizzy':    ['E.E', '.E.', 'E.E', '...'],          # x x
-    'heart':    ['P.P', 'PPP', '.P.', '...'],
+    'heart':    ['P.P', 'PPP', 'PPP', '.P.'],
     'look_up':  ['EEE', 'EEE', '.E.', '...'],
 }
 SHINE_AT = {'open': [(0, 0)], 'sad': [(1, 3)], 'determined': [(0, 1), (2, 2)], 'teary': [(0, 0), (2, 1)], 'wide': [(0, 0), (2, 2)],
@@ -73,69 +83,98 @@ def stamp(s, grid, x0, y0, cmap, mirror=False):
 CW, CH, OX, OY = 44, 44, 6, 10
 
 
-class Body:
-    """hand-authored width profile, top row first."""
+def widths_to_mask(widths):
+    return ['.' * ((32 - w) // 2) + '#' * w + '.' * ((32 - w) // 2) for w in widths]
 
-    def __init__(self, widths, base_bottom=28, curl=None):
-        self.w0 = widths
+
+class Body:
+    """A hand-authored silhouette (rows of '#', top row first, 32 wide) that can be
+    squashed, stretched, leaned and lifted by nearest-neighbour resampling.
+
+    topper(s, rows, top, r, tip) draws parts on top (curl, sprout); tip = (dx, dy) lag offset.
+    """
+
+    def __init__(self, mask=None, widths=None, base_bottom=28, topper=None, face_frac=0.47,
+                 eye_gap=4.5, shade_pad=(1.2, 1.0)):
+        self.m0 = mask if mask is not None else widths_to_mask(widths)
         self.bottom = base_bottom
-        self.curl = curl
+        self.topper = topper
+        self.face_frac = face_frac
+        self.eye_gap = eye_gap
+        self.shade_pad = shade_pad
 
     def mask(self, sx=1.0, sy=1.0, lean=0, hop=0):
-        n0 = len(self.w0)
+        n0 = len(self.m0)
         n = max(4, round(n0 * sy))
         bottom = self.bottom + OY - hop
         top = bottom - n + 1
-        rows = {}
+        px, rows = set(), {}
         for i in range(n):
-            src = min(n0 - 1, int((i + 0.5) * n0 / n))
-            w = max(2, int(round(self.w0[src] * sx / 2)) * 2)
-            t = 1 - i / max(1, n - 1)              # 1 at top, 0 at bottom
+            src = self.m0[min(n0 - 1, int((i + 0.5) * n0 / n))]
+            t = 1 - i / max(1, n - 1)
             off = int(round(lean * t))
-            x0 = (32 - w) // 2 + off + OX
-            rows[top + i] = (x0, x0 + w - 1)
-        return rows, top, bottom
+            for x in range(-4, 36):
+                srcx = 15.5 + (x + 0.5 - 16) / sx      # sample around the vertical axis
+                k = int(srcx)
+                if 0 <= k < 32 and src[k] == '#':
+                    px.add((x + off + OX, top + i))
+            xs = [x for x, y in px if y == top + i]
+            if xs:
+                rows[top + i] = (min(xs), max(xs))
+        return px, rows, top, bottom
+
+
+def deform_eye(grid, sy):
+    """in-between acting: eyes squash with the body and stretch with it."""
+    full = [r for r in grid]
+    if sy <= 0.9 and len(full) == 4 and full[1] == full[2]:
+        return [full[0], full[2], full[3], '...']
+    if sy >= 1.1 and len(full) == 4 and full[1] == full[2]:
+        return [full[0], full[1], full[1], full[2], full[3]]
+    return full
 
 
 def render(body, r, pose, extras=None):
-    """pose keys: sx, sy, lean, hop, eyes, look(dx,dy), mouth, blush, fx(list), tint, face_dy."""
+    """pose keys: sx, sy, lean, hop, eyes, look(dx,dy), mouth, blush, fx(list), tint,
+    face_dy, tip(dx,dy) secondary-motion offset of the topper, pop (fx appear overshoot)."""
     sx, sy = pose.get('sx', 1.0), pose.get('sy', 1.0)
     lean, hop = pose.get('lean', 0), pose.get('hop', 0)
-    rows, top, bottom = body.mask(sx, sy, lean, hop)
+    px, rows, top, bottom = body.mask(sx, sy, lean, hop)
     base = r['base']
     s = Sprite(CW, CH)
-    for y, (a, b) in rows.items():
-        for x in range(a, b + 1):
-            s.set(x, y, base)
+    for (x, y) in px:
+        s.set(x, y, base)
     n = bottom - top + 1
     widest = max(b - a + 1 for a, b in rows.values())
     cx = 15.5 + OX + lean * 0.4
-    body_shade(s, r, cx, (top + bottom) / 2 + 0.5, widest / 2 + 1.2, n / 2 + 1.0)
-    if body.curl:                                 # little curl on top, follows the lean
-        a, b = rows[top]
-        mid = (a + b) // 2
-        s.set(mid, top - 1, base); s.set(mid + 1, top - 2, base); s.set(mid + 1, top - 1, r['sh'])
+    pw, ph = body.shade_pad
+    body_shade(s, r, cx, (top + bottom) / 2 + 0.5, widest / 2 + pw, n / 2 + ph)
+    if body.topper:
+        body.topper(s, rows, top, r, pose.get('tip', (0, 0)))
     s.outline(r['line'], lit_c=r['deep'])
 
     # ---- face ----
-    face_y = bottom - round(n * 0.47) + pose.get('face_dy', 0)
+    face_y = bottom - round(n * body.face_frac) + pose.get('face_dy', 0)
     fa, fb = rows.get(face_y, rows[bottom])
     fcx = (fa + fb) / 2                            # face centre follows lean at that height
-    gap = round(4.5 * sx)
+    gap = round(body.eye_gap * sx)
     lx = int(round(fcx - gap)) - 1                 # left eye x0 (3 wide)
     rx = int(round(fcx + gap)) - 1
     dx, dy = pose.get('look', (0, 0))
     shape = pose.get('eyes', 'open')
+    grid = deform_eye(EYES[shape], sy)
     cmap = {'E': EYE, 'L': r['line'], 'S': r['sh'], 'T': TEAR, 'P': HEART, 'W': SHINE}
     for ex, mirror in ((lx, False), (rx, True)):
-        stamp(s, EYES[shape], ex + dx, face_y + dy, cmap, mirror)
+        stamp(s, grid, ex + dx, face_y + dy, cmap, mirror)
         for (i, j) in SHINE_AT.get(shape, []):
-            s.set(ex + dx + i, face_y + dy + j, SHINE)   # shine stays top-left on both eyes
+            if j < len(grid):
+                s.set(ex + dx + i, face_y + dy + j, SHINE)   # shine stays top-left on both eyes
+    eye_h = len(grid)
     # blush
     bl = pose.get('blush', 1)
     if bl:
         c = BLUSH_HOT if bl >= 2 else BLUSH
-        by = face_y + 3
+        by = face_y + eye_h - 1
         for x in (lx - 2, lx - 1, rx + 3, rx + 4):
             s.set(x, by, c)
         if bl >= 2:
@@ -146,7 +185,7 @@ def render(body, r, pose, extras=None):
     if m:
         mw = len(m[0])
         mx = int(round(fcx - mw / 2 + 0.5))
-        my = face_y + 4 + pose.get('mouth_dy', 0)
+        my = face_y + eye_h + pose.get('mouth_dy', 0)
         stamp(s, m, mx, my, {'E': EYE, 'M': '#7a3b4a'})
     # tint (fear = pale/cool, anger = warm) applied to body colours only
     tint = pose.get('tint')
@@ -154,12 +193,37 @@ def render(body, r, pose, extras=None):
         body_cols = {r[k] for k in ('hi', 'base', 'sh', 'deep')}
         for k, c in list(s.px.items()):
             if c in body_cols:
-                s.px[k] = shift(c, *tint)
+                s.px[k] = mix(c, *tint) if isinstance(tint[0], str) else shift(c, *tint)
+    # effects on their own layer so they can pop (1px overshoot on the frame they appear)
+    fxl = Sprite(CW, CH)
     for fx in pose.get('fx', []):
-        FX[fx[0]](s, rows, top, bottom, *fx[1:])
+        FX[fx[0]](fxl, rows, top, bottom, *fx[1:])
+    pop = pose.get('pop', 0)
+    for (x, y), c in fxl.px.items():
+        s.set(x, y - pop, c)
     if extras:
         extras(s, rows, top, bottom, pose)
     return s
+
+
+# ---------------- toppers (secondary motion) ----------------
+def curl_topper(s, rows, top, r, tip):
+    """little jelly curl. tip lags the body: (0,-1) stretched, (0,1) squashed, (+-1,0) bent."""
+    a, b = rows[top]
+    mid = (a + b) // 2
+    dx, dy = tip
+    base, sh = r['base'], r['sh']
+    if dy > 0:                       # squashed flat
+        s.set(mid, top - 1, base); s.set(mid + 1, top - 1, sh)
+    elif dy < 0:                     # stretched tall
+        s.set(mid, top - 1, base); s.set(mid, top - 2, base); s.set(mid + 1, top - 3, base)
+        s.set(mid + 1, top - 2, sh)
+    elif dx < 0:                     # bent left
+        s.set(mid, top - 1, base); s.set(mid - 1, top - 2, base); s.set(mid - 2, top - 2, sh)
+    elif dx > 0:                     # bent right
+        s.set(mid, top - 1, base); s.set(mid + 1, top - 2, base); s.set(mid + 2, top - 2, sh)
+    else:
+        s.set(mid, top - 1, base); s.set(mid + 1, top - 2, base); s.set(mid + 1, top - 1, sh)
 
 
 # ---------------- effects ----------------
