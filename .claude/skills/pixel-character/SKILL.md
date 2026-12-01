@@ -38,6 +38,13 @@ Before judging a hi-res change, render `before_after` at the same on-screen size
 - Generic blobs read as "a slime". Concepts need small limbs and one unique part (wool cloud, shell garden, hanging lantern, tail).
 - Keep glowing or bright accents away from the face centre: a yellow glow under the eyes reads as a beak.
 
+### Growth = style maturing (round 10, from a Pinterest study of 113 pins)
+
+- Baby 32px = **sticker style**: near-black ink outline all round (`ink()`), 2 flat tones + 1–3 px highlight (`sticker_fill()`), saturated colours, 2×2 dot eyes with a white corner, strong 1 px blush, one prop.
+- Adult 64px = **painterly hi-bit**: no black line (`soft_outline()` uses the part's deepest tone, lighter on the lit side), 6 tones with dithered seams and a rim light (`soft_fill()`), sparkles/bubbles/glow spill around the body.
+- Our palettes were too pastel; push saturation. Pros give characters a prop or an action (holding flowers, scarf, hat).
+- Pinterest: plain curl/APIs are blocked; headless Chrome works: `Google Chrome --headless=new --user-data-dir=<scratch profile> --virtual-time-budget=15000 --dump-dom "https://www.pinterest.com/search/pins/?q=..."`, then grep `i.pinimg.com/<size>x/` URLs and swap the size for `736x`. Keep images in scratchpad/`refs/`, never commit them.
+
 ### Reference study (do this before a new design push)
 
 Download references into an isolated scratchpad folder and look at them as images (never commit them):
