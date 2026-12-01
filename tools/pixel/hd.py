@@ -236,3 +236,48 @@ def lineup(pairs, baby_scale=6, adult_scale=4, bg='#f4efe6', pad=14):
         a = adult.resize((aw, aw), Image.NEAREST)
         out.alpha_composite(a, (x + bw, pad + H - aw))
     return out
+
+
+def ellipse_rot(cx, cy, rx, ry, deg):
+    """rotated ellipse (head tilt, leaning bell)."""
+    a = math.radians(deg)
+    ca, sa = math.cos(a), math.sin(a)
+    r = int(max(rx, ry)) + 2
+    m = set()
+    for y in range(int(cy) - r, int(cy) + r + 1):
+        for x in range(int(cx) - r, int(cx) + r + 1):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            u, v = dx * ca + dy * sa, -dx * sa + dy * ca
+            if (u / rx) ** 2 + (v / ry) ** 2 <= 1.0:
+                m.add((x, y))
+    return m
+
+
+def paint(cv, rows_, ox, oy, pal, mask=None):
+    """hand-placed pixels (irregular highlights, textures). pal maps chars to colours."""
+    for j, r in enumerate(rows_):
+        for i, ch in enumerate(r):
+            if ch in pal and (mask is None or (ox + i, oy + j) in mask):
+                cv.set(ox + i, oy + j, pal[ch])
+
+
+def rotate_mask(mask, cx, cy, deg):
+    """rotate a mask about (cx, cy) by inverse nearest sampling (keeps edges clean)."""
+    a = math.radians(deg)
+    ca, sa = math.cos(a), math.sin(a)
+    xs = [p[0] for p in mask]; ys = [p[1] for p in mask]
+    r = int(max(max(xs) - min(xs), max(ys) - min(ys))) + 4
+    out = set()
+    for y in range(int(cy) - r, int(cy) + r + 1):
+        for x in range(int(cx) - r, int(cx) + r + 1):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            sx, sy = dx * ca + dy * sa + cx, -dx * sa + dy * ca + cy
+            if (int(math.floor(sx)), int(math.floor(sy))) in mask:
+                out.add((x, y))
+    return out
+
+
+def rot_pt(x, y, cx, cy, deg):
+    a = math.radians(deg)
+    dx, dy = x - cx, y - cy
+    return (round(cx + dx * math.cos(a) - dy * math.sin(a)), round(cy + dx * math.sin(a) + dy * math.cos(a)))
