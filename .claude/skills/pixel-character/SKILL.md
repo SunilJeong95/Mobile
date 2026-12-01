@@ -31,6 +31,13 @@ Render to the scratchpad while iterating; copy the final PNGs to `art/concepts/r
 `gumdrop()` analytic silhouette → `shade_body()` 5-tone form shading (light centre offset top-left, core shadow on the shadow edge, bounce light lower-right, specular crescent + glint) → `outline()` (dark on the shadow side, softer on the lit side) → 6×8 glossy eyes, mouths with inner colour, hatched blush, `ground_shadow()`.
 Before judging a hi-res change, render `before_after` at the same on-screen size.
 
+### Multi-part characters and growth resolution (`tools/pixel/hd.py`, see `round8.py`)
+
+- The user's direction: babies are 32×32 (3 tones, 1 px shine, 2×3 eyes), adults are 64×64 (5 tones, full shading). Resolution growing with age is part of the reward. Show both with `lineup()` (baby ×6, adult ×4: chunky vs fine pixels).
+- Build a character from parts (`ellipse`, `rows`, `union`), `shade()` each part separately so each has its own volume, then one `outline()` over the union with `inner=[(partA, partB, colour)]` seams where parts overlap.
+- Generic blobs read as "a slime". Concepts need small limbs and one unique part (wool cloud, shell garden, hanging lantern, tail).
+- Keep glowing or bright accents away from the face centre: a yellow glow under the eyes reads as a beak.
+
 ### Reference study (do this before a new design push)
 
 Download references into an isolated scratchpad folder and look at them as images (never commit them):

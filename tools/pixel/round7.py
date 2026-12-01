@@ -4,7 +4,7 @@ usage: python round7.py OUT_DIR
 """
 import sys
 from PIL import Image
-from hires import (Canvas, gumdrop, tones, shade_body, outline, ground_shadow, eye_open, eye_happy,
+from hires_r7 import (Canvas, gumdrop, tones, shade_body, outline, ground_shadow, eye_open, eye_happy,
                    eye_closed, mouth, blush, sheet, W, H)
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
