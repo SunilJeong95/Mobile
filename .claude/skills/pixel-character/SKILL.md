@@ -25,7 +25,16 @@ Render to the scratchpad while iterating; copy the final PNGs to `art/concepts/r
 - Faces: `face(s, expr, lx, rx, ey, mx, my, r['sh'])` for normal, happy, sleepy, sad, surprised. Eyes are 2 px wide, low on the body (baby schema).
 - Idle: 2–4 frames moving 1 px (`breathe()` in round3.py); 100–150 ms per frame.
 
-## Hi-res mode (64×64, `tools/pixel/hires.py`) — the quality bar now
+## Current direction (round 14) — economy over rendering
+
+The user judged rounds 7–13 (64 px, 5–6 tone shading, big glossy eyes) as clearly below classic pixel games (old Digimon). A master study of pro sprites (`tools/pixel/study.py` recovers the native grid of an upscaled image) showed why:
+- pro characters are **16–28 px with 2–5 colours** and one dark outline colour;
+- eyes are 1–2 px or **negative space** (holes showing the background); expressions are carved with a few outline pixels;
+- appeal comes from **silhouette, pose/gesture and one tiny prop**, not from shading.
+So: draw small sprites **pixel by pixel as character grids** (`round14.py` `BASE` + `edit()` for poses), one palette of ~4 colours + blush, and spend effort on silhouette and pose. Do the study-copy step (recover grid → copy by hand → overlay check) before designing in a new style. Study copies stay in `refs/` (gitignored).
+Pitfalls seen: a 2 px diagonal tail reads as a stick (thicken the stock, make a clear V fluke); negative-space eyes on a round head read as a skull; a pink bar mouth reads as lipstick.
+
+## Hi-res mode (64×64, `tools/pixel/hires.py`) — superseded, kept for reference
 
 32×32 reads as a generic slime. Final characters use 64×64 (body ~44 px), matching Gen-5 / PMD sprite density:
 `gumdrop()` analytic silhouette → `shade_body()` 5-tone form shading (light centre offset top-left, core shadow on the shadow edge, bounce light lower-right, specular crescent + glint) → `outline()` (dark on the shadow side, softer on the lit side) → 6×8 glossy eyes, mouths with inner colour, hatched blush, `ground_shadow()`.
