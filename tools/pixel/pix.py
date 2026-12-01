@@ -158,9 +158,12 @@ EXPRESSIONS = ('normal', 'happy', 'sleepy', 'sad', 'surprised')
 def face(s, kind, lx, rx, ey, mx, my, skin_sh, cheeks=True, cheek_y=None, cheek_c=CHEEK, eye_c=EYE):
     """eyes are 2px wide at lx and rx; mouth centred at mx (between two px), row my."""
     for ex in (lx, rx):
-        if kind in ('normal', 'sad'):
+        if kind == 'normal':
             s.rect(ex, ey, ex + 1, ey + 2, eye_c)
             s.set(ex, ey, SHINE)
+        elif kind == 'sad':
+            s.rect(ex, ey + 1, ex + 1, ey + 2, eye_c)
+            s.set(ex + 1 if ex == lx else ex, ey + 2, SHINE)
         elif kind == 'surprised':
             s.rect(ex, ey - 1, ex + 1, ey + 2, eye_c)
             s.set(ex, ey - 1, SHINE)
@@ -172,8 +175,9 @@ def face(s, kind, lx, rx, ey, mx, my, skin_sh, cheeks=True, cheek_y=None, cheek_
             s.set(ex, ey + 1, skin_sh); s.set(ex + 1, ey + 1, skin_sh)
             s.set(ex, ey + 2, eye_c); s.set(ex + 1, ey + 2, eye_c)
     if kind == 'sad':
-        s.set(lx - 1, ey - 1, eye_c); s.set(lx, ey - 2, eye_c)
-        s.set(rx + 2, ey - 1, eye_c); s.set(rx + 1, ey - 2, eye_c)
+        s.set(lx, ey - 1, eye_c); s.set(lx + 1, ey - 2, eye_c)     # '/' over left eye
+        s.set(rx, ey - 2, eye_c); s.set(rx + 1, ey - 1, eye_c)     # '\\' over right eye
+        s.set(lx, ey + 3, '#8fc3f0')                               # tear
     # mouth
     if kind == 'normal':
         s.set(mx, my, eye_c); s.set(mx + 1, my, eye_c)
