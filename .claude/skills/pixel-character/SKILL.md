@@ -25,6 +25,19 @@ Render to the scratchpad while iterating; copy the final PNGs to `art/concepts/r
 - Faces: `face(s, expr, lx, rx, ey, mx, my, r['sh'])` for normal, happy, sleepy, sad, surprised. Eyes are 2 px wide, low on the body (baby schema).
 - Idle: 2–4 frames moving 1 px (`breathe()` in round3.py); 100–150 ms per frame.
 
+## Hi-res mode (64×64, `tools/pixel/hires.py`) — the quality bar now
+
+32×32 reads as a generic slime. Final characters use 64×64 (body ~44 px), matching Gen-5 / PMD sprite density:
+`gumdrop()` analytic silhouette → `shade_body()` 5-tone form shading (light centre offset top-left, core shadow on the shadow edge, bounce light lower-right, specular crescent + glint) → `outline()` (dark on the shadow side, softer on the lit side) → 6×8 glossy eyes, mouths with inner colour, hatched blush, `ground_shadow()`.
+Before judging a hi-res change, render `before_after` at the same on-screen size.
+
+### Reference study (do this before a new design push)
+
+Download references into an isolated scratchpad folder and look at them as images (never commit them):
+PokeAPI Gen-5 sprites `raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/<id>.png`,
+PMD emotion portraits `raw.githubusercontent.com/PMDCollab/SpriteCollab/master/portrait/<0039>/<Emotion>.png`.
+Lessons taken: big mouths (8–14 px) carry emotion; closed eyes are 2 px arcs; interior lines use the body's dark tone, not black; tiny limbs give blobs appeal.
+
 ## Building a silhouette
 
 1. **Hand-author the outline as per-row widths** (`from_widths({y: w})`) or `#` rows (`from_rows`). Ellipse unions give ragged curve steps; per-row widths let you pick even steps (2-1-1-1-0-1…) and are the single biggest quality jump found so far.
