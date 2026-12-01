@@ -5,7 +5,7 @@ usage: python round4.py OUT_DIR
 import sys
 from PIL import Image
 from pix import ramp, sheet
-from rig import Body, render, gif
+from rig_r4 import Body, render, gif  # frozen rig used for round 4
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
 

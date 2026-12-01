@@ -47,7 +47,12 @@ frame = render(body, ramp('#c9b4ea'), dict(eyes='happy', mouth='grin', blush=2,
 - Eyes 3×4 from `EYES`; shine is added from `SHINE_AT` at the same top-left corner on both eyes (never mirrored).
 - One key signal + one support per emotion; don't change eyes, mouth, body, and effects all at once.
 - Acting rules that worked: shock = white eye + 1 px pupil, no shine · sad = lid sagging outward, shine moved low · angry = lid slanting to the nose, warm tint (+hue toward red), throbbing vein · sulky = half lid glancing aside, puffed sides, blush · hop = squash → stretch launch → hold at peak → stretch fall → squash land → overshoot → settle (100/80/160/80/100 ms) · idle = ±1 px breath at 250 ms plus a 100 ms blink.
-- `tint` shifts hue toward the goal colour: check the result, a negative hue shift on purple goes blue, not red.
+- Tints: use the blend presets `ANGER`, `FEAR`, `GLOOM` (mix toward a colour). Hue-rotation tints go wrong per body colour (purple → blue, cream → green).
+- Bodies: `Body(widths=[...])` or `Body(mask=['..##..', ...])` for free shapes (clouds); both resample cleanly for squash/stretch/lean.
+- In-between acting: `deform_eye` shortens eyes on hard squash (sy ≤ 0.9) and lengthens them on stretch (sy ≥ 1.1) automatically.
+- Secondary motion: draw top parts with a `topper(s, rows, top, r, tip)`; set `tip` per frame so the part lags: squash/launch `(0, 1)`, peak/fall `(0, -1)`, overshoot `(0, 1)`, sway left → `(1, 0)`.
+- Effects pop: set `pop=1` on the frame an effect first appears (1 px overshoot), then drop it.
+- When the rig changes, freeze the previous rig as `rig_rN.py` and point that round's script at it, so old renders still reproduce.
 
 ## Review loop (each pass)
 
