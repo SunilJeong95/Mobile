@@ -31,6 +31,24 @@ Render to the scratchpad while iterating; copy the final PNGs to `art/concepts/r
 2. Fill with `ramp['base']`, shade, then add parts (ears, sprout, tail) as their own layer when they must read separately, `merge(under, over)`.
 3. Outline last, then face, then accessories that sit on top of the outline.
 
+## Acting with the rig (expressions and animation)
+
+Use `tools/pixel/rig.py` for anything beyond a static face (see `round4.py` for 19 emotions).
+
+```python
+from rig import Body, render, gif
+body = Body([6, 10, 12, ...widths top→bottom...], base_bottom=28, curl=True)
+frame = render(body, ramp('#c9b4ea'), dict(eyes='happy', mouth='grin', blush=2,
+                                           sx=1.12, sy=0.86, lean=0, hop=0,
+                                           look=(0, 0), tint=None, fx=[('sparkle', 0)]))
+```
+
+- Canvas is 44×44 with the 32×32 body box at (6, 10), so effects (!, ?, zZz, notes) fit. Anchor side effects to `shoulder()`, never to the narrow top row.
+- Eyes 3×4 from `EYES`; shine is added from `SHINE_AT` at the same top-left corner on both eyes (never mirrored).
+- One key signal + one support per emotion; don't change eyes, mouth, body, and effects all at once.
+- Acting rules that worked: shock = white eye + 1 px pupil, no shine · sad = lid sagging outward, shine moved low · angry = lid slanting to the nose, warm tint (+hue toward red), throbbing vein · sulky = half lid glancing aside, puffed sides, blush · hop = squash → stretch launch → hold at peak → stretch fall → squash land → overshoot → settle (100/80/160/80/100 ms) · idle = ±1 px breath at 250 ms plus a 100 ms blink.
+- `tint` shifts hue toward the goal colour: check the result, a negative hue shift on purple goes blue, not red.
+
 ## Review loop (each pass)
 
 1. Render: `sheet(frames, busy=True)` (light, dark, green, checker backgrounds), the silhouette sheet, and the 3× small sheet.
@@ -59,6 +77,10 @@ Render to the scratchpad while iterating; copy the final PNGs to `art/concepts/r
 - Ears drawn inside the body outline vanish from the silhouette; give them their own layer and a gap.
 - Cream body + leaf on top reads as a turnip; a pointed top reads as an onion or pear.
 - `Sprite.set(x, y, None)` is a no-op, not an erase; use `s.px.pop((x, y), None)`.
+- Effects drawn on a 32×32 canvas get clipped at the top; use the rig's larger canvas.
+- White square eyes read as glasses or a robot; round the white (diamond 3×4) instead.
+- Two shines on wide eyes read as sparkly delight, not surprise.
+- Heart eyes at 3×3 can read as 'w'; check them at 3×.
 
 ## Finishing a round
 
