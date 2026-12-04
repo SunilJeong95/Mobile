@@ -5,3 +5,4 @@ accelerate
 safetensors
 pillow
 numpy
+rembg[cpu]

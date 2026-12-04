@@ -27,8 +27,11 @@ def remove_background(a, tol=40):
 
 
 def snap(path, size=64, colours=24, fill=58):
-    a = np.asarray(Image.open(path).convert('RGB'))
-    fg = remove_background(a)
+    src = Image.open(path)
+    a = np.asarray(src.convert('RGB'))
+    alpha_in = np.asarray(src.convert('RGBA'))[..., 3]
+    # an RGBA input (from cutout.py) already carries the mask; otherwise flood-fill the light background
+    fg = alpha_in > 127 if alpha_in.min() < 128 else remove_background(a)
     ys, xs = np.where(fg)
     a, fg = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1], fg[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     # the generator's 'pixels' are uneven, so its own grid is not trusted: the sprite is sampled so
