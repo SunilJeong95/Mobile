@@ -2,7 +2,7 @@
 grid at the target size, sample one colour per cell, cut the palette, fit into a SIZE x SIZE canvas.
 The result is a starting point for hand cleanup, not a finished sprite.
 
-usage: python clean.py IN.png OUT.png [size=64] [colours=24]
+usage: python clean.py IN.png OUT.png [size=64] [colours=24] [fill=58: longer side of the sprite in px]
 """
 import os
 import sys
@@ -66,6 +66,7 @@ if __name__ == '__main__':
     src, dst = sys.argv[1], sys.argv[2]
     size = int(sys.argv[3]) if len(sys.argv) > 3 else 64
     colours = int(sys.argv[4]) if len(sys.argv) > 4 else 24
-    im, cell = snap(src, size, colours)
+    fill = int(sys.argv[5]) if len(sys.argv) > 5 else 58
+    im, cell = snap(src, size, colours, fill)
     im.save(dst)
     print(f'{os.path.basename(src)} cell={cell:.2f}')

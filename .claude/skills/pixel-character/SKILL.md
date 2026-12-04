@@ -25,7 +25,15 @@ Render to the scratchpad while iterating; copy the final PNGs to `art/concepts/r
 - Faces: `face(s, expr, lx, rx, ey, mx, my, r['sh'])` for normal, happy, sleepy, sad, surprised. Eyes are 2 px wide, low on the body (baby schema).
 - Idle: 2–4 frames moving 1 px (`breathe()` in round3.py); 100–150 ms per frame.
 
-## Current direction (round 14) — economy over rendering
+## Current direction (rounds 17–18) — open-model base + hand cleanup
+
+Hand-placed characters (rounds 15–16) stayed boxy; the user approved round 17's result. Use this pipeline:
+1. `tools/pixel/gen/roster.py` (or `generate.py`): FLUX.2-klein-4B (Apache-2.0) locally, fp16 on MPS (bf16 renders black). One shared family prompt + one line per form, 4 seeds each, ~5 s per image. Model cache lives in the scratchpad (`HF_HOME`), never in the repo. Do not use `limbicnation/pixel-art-lora` (its modulation layers turn images black).
+2. `tools/pixel/gen/clean.py IN OUT 64 24 FILL`: background removal, real grid, one outline. FILL sets the growth size (baby 38, child 48, adult 58).
+3. A round script finishes by hand: one warm outline (`#2b1b14`), consolidated palette, redraw parts the generator smeared (flowers, noses, small props), remove stray speckles. Look at every result zoomed before committing.
+Commit the chosen generated image and the snapped base next to the finished sprite so each step reproduces.
+
+## Earlier direction (round 14) — economy over rendering
 
 The user judged rounds 7–13 (64 px, 5–6 tone shading, big glossy eyes) as clearly below classic pixel games (old Digimon). A master study of pro sprites (`tools/pixel/study.py` recovers the native grid of an upscaled image) showed why:
 - pro characters are **16–28 px with 2–5 colours** and one dark outline colour;
