@@ -1,0 +1,7 @@
+torch
+git+https://github.com/huggingface/diffusers
+transformers
+accelerate
+safetensors
+pillow
+numpy
