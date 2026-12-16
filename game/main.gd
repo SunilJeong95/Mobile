@@ -44,20 +44,21 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build_stage() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("f6ead6")
+	env.background_color = Color("faf4ea")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("ffeedd")
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color("fff6f0")
+	env.ambient_light_energy = 0.7
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_color = Color("fff4e2")
-	sun.light_energy = 0.85
+	sun.rotation_degrees = Vector3(-42, -28, 0)
+	sun.light_color = Color("fffaf2")
+	sun.light_energy = 0.75
 	sun.shadow_enabled = true
-	sun.shadow_blur = 2.0
+	sun.shadow_blur = 4.0
+	sun.shadow_opacity = 0.8
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 260.0
 	add_child(sun)
@@ -68,7 +69,7 @@ func _build_stage() -> void:
 	floor_mesh.height = 3.0
 	floor_mesh.radial_segments = 96
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("e9d3ae")
+	mat.albedo_color = Color("eadfcf")
 	mat.roughness = 1.0
 	var ground := MeshInstance3D.new()
 	ground.mesh = floor_mesh
@@ -81,7 +82,7 @@ func _build_stage() -> void:
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.far = 400.0
 	add_child(camera)
-	camera.look_at_from_position(Vector3(0, 46, 170), Vector3(0, 25, 0))
+	camera.look_at_from_position(Vector3(0, 32, 160), Vector3(0, 22, 0))
 
 
 func _save_shots(dir: String) -> void:
