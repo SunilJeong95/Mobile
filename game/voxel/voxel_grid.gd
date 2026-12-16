@@ -1,0 +1,89 @@
+class_name VoxelGrid
+extends RefCounted
+## A sparse set of coloured cubes that turns into one mesh.
+## Cube (x, y, z) fills x..x+1, so its centre is x+0.5 and shapes centred on 0 come out symmetric.
+
+const DIRS: Array[Vector3i] = [
+	Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0),
+	Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1),
+]
+const AO: Array[float] = [0.62, 0.76, 0.89, 1.0]
+
+var cells: Dictionary[Vector3i, Color] = {}
+
+
+static func center(p: Vector3i) -> Vector3:
+	return Vector3(p) + Vector3(0.5, 0.5, 0.5)
+
+
+## Fills every cube whose centre makes `inside` true.
+func fill(lo: Vector3i, hi: Vector3i, color: Color, inside: Callable) -> void:
+	for x in range(lo.x, hi.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			for z in range(lo.z, hi.z + 1):
+				var p := Vector3i(x, y, z)
+				if inside.call(center(p)):
+					cells[p] = color
+
+
+## `power` 2 is an ellipsoid; higher values are boxier. `basis` tilts the shape.
+func ellipsoid(c: Vector3, r: Vector3, color: Color, power := 2.0, basis := Basis.IDENTITY) -> void:
+	var m := ceilf(maxf(r.x, maxf(r.y, r.z))) + 1.0
+	var inv := basis.inverse()
+	fill(Vector3i((c - Vector3.ONE * m).floor()), Vector3i((c + Vector3.ONE * m).ceil()), color,
+		func(p: Vector3) -> bool:
+			var q := (inv * (p - c)).abs() / r
+			return pow(q.x, power) + pow(q.y, power) + pow(q.z, power) <= 1.0)
+
+
+## Recolours existing cubes only.
+func paint(color: Color, where: Callable) -> void:
+	for p: Vector3i in cells:
+		if where.call(center(p)):
+			cells[p] = color
+
+
+func build() -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var index := PackedInt32Array()
+	for p: Vector3i in cells:
+		# A small fixed tint per cube keeps large areas from looking flat.
+		var tint := 1.0 + (float(absi(hash(p)) % 1000) / 1000.0 - 0.5) * 0.07
+		var base := cells[p]
+		for n in DIRS:
+			if cells.has(p + n):
+				continue
+			var u := Vector3i(n.y, n.z, n.x).abs()
+			var v := Vector3i(Vector3(n).cross(Vector3(u)))
+			var start := verts.size()
+			var ao := PackedFloat32Array()
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0)]:
+				var su := u * (corner.x * 2 - 1)
+				var sv := v * (corner.y * 2 - 1)
+				var a := cells.has(p + n + su)
+				var b := cells.has(p + n + sv)
+				var c := cells.has(p + n + su + sv)
+				var level := 0 if a and b else 3 - int(a) - int(b) - int(c)
+				ao.append(AO[level])
+				var shade := AO[level] * tint
+				verts.append(center(p) + Vector3(n + su + sv) * 0.5)
+				normals.append(Vector3(n))
+				uvs.append(Vector2(corner))
+				colors.append(Color(base.r * shade, base.g * shade, base.b * shade))
+			# Split along the brighter diagonal so corner shadows stay even.
+			var order := [0, 1, 2, 0, 2, 3] if ao[0] + ao[2] >= ao[1] + ao[3] else [1, 2, 3, 1, 3, 0]
+			for i: int in order:
+				index.append(start + i)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
