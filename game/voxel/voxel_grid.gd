@@ -7,7 +7,7 @@ const DIRS: Array[Vector3i] = [
 	Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0),
 	Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1),
 ]
-const AO: Array[float] = [0.62, 0.76, 0.89, 1.0]
+const AO: Array[float] = [0.60, 0.75, 0.90, 1.0]
 
 var cells: Dictionary[Vector3i, Color] = {}
 
@@ -51,7 +51,7 @@ func build() -> ArrayMesh:
 	var index := PackedInt32Array()
 	for p: Vector3i in cells:
 		# A small fixed tint per cube keeps large areas from looking flat.
-		var tint := 1.0 + (float(absi(hash(p)) % 1000) / 1000.0 - 0.5) * 0.07
+		var tint := 1.0 + (float(absi(hash(p)) % 1000) / 1000.0 - 0.5) * 0.13
 		var base := cells[p]
 		for n in DIRS:
 			if cells.has(p + n):
@@ -68,11 +68,12 @@ func build() -> ArrayMesh:
 				var c := cells.has(p + n + su + sv)
 				var level := 0 if a and b else 3 - int(a) - int(b) - int(c)
 				ao.append(AO[level])
-				var shade := AO[level] * tint
+				# Shadows stay warm, and pure white (eye highlights) is never shaded.
+				var shade := 1.0 if base == Color.WHITE else AO[level] * tint
 				verts.append(center(p) + Vector3(n + su + sv) * 0.5)
 				normals.append(Vector3(n))
 				uvs.append(Vector2(corner))
-				colors.append(Color(base.r * shade, base.g * shade, base.b * shade))
+				colors.append(Color(base.r * pow(shade, 0.6), base.g * shade, base.b * pow(shade, 1.25)))
 			# Split along the brighter diagonal so corner shadows stay even.
 			var order := [0, 1, 2, 0, 2, 3] if ao[0] + ao[2] >= ao[1] + ao[3] else [1, 2, 3, 1, 3, 0]
 			for i: int in order:

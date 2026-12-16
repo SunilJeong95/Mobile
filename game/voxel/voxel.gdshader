@@ -2,7 +2,7 @@ shader_type spatial;
 // Vertex colour (sRGB) = voxel colour x baked corner shadow. UV runs 0..1 on every cube face.
 render_mode diffuse_lambert_wrap, specular_disabled;
 
-uniform float edge = 0.10;
+uniform float edge = 0.07;
 
 void fragment() {
 	vec2 d = min(UV, 1.0 - UV);
