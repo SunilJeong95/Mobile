@@ -1,6 +1,7 @@
 extends Node3D
 ## Contact sheet of generated creatures.
-## godot --path game --resolution 1800x1400 creatures.tscn -- --out=FILE.png [--seed=1] [--species=bear]
+## godot --path game --resolution 1800x1400 creatures.tscn -- --out=FILE.png [--seed=1] [--species=bear] [--shadow]
+## --shadow draws flat black shapes: species must be recognisable from these alone.
 
 const COLUMNS := 6
 const ROWS := 4
@@ -10,6 +11,7 @@ func _ready() -> void:
 	var out := ""
 	var first := 1
 	var only := ""
+	var shadow := "--shadow" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="): out = arg.trim_prefix("--out=")
 		if arg.begins_with("--seed="): first = int(arg.trim_prefix("--seed="))
@@ -18,14 +20,18 @@ func _ready() -> void:
 	_stage()
 	var material := ShaderMaterial.new()
 	material.shader = load("res://voxel/voxel.gdshader")
+	var black := StandardMaterial3D.new()
+	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	black.albedo_color = Color("2b1b14")
 	for i in COLUMNS * ROWS:
 		# Two of each species unless one is asked for.
 		var creature := Creature.new(first + i, only if only else Creature.SPECIES[i % Creature.SPECIES.size()])
 		var node := MeshInstance3D.new()
 		node.mesh = creature.build()
-		node.material_override = material
-		node.position = Vector3((i % COLUMNS - (COLUMNS - 1) / 2.0) * 58.0, ((ROWS - 1) / 2.0 - i / COLUMNS) * 70.0 - 24.0, 0)
-		node.rotation.y = -0.4
+		node.material_override = black if shadow else material
+		var box := node.mesh.get_aabb()
+		node.position = Vector3((i % COLUMNS - (COLUMNS - 1) / 2.0) * 58.0, ((ROWS - 1) / 2.0 - i / COLUMNS) * 70.0 - box.get_center().y, 0)
+		node.rotation.y = -0.5
 		add_child(node)
 		print(first + i, " ", creature.species, " ", creature.pattern, " ", creature.eyes, " ", creature.hat, " ", creature.item)
 	if out:
