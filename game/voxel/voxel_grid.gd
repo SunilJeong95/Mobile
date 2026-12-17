@@ -62,8 +62,21 @@ func _blocked(p: Vector3i, n: Vector3i, u: Vector3i, v: Vector3i) -> float:
 	return sum / RAYS.size()
 
 
+## Light direction for a cube as if the model were smooth: points away from the filled cubes around it.
+func _round_normal(p: Vector3i, reach: int) -> Vector3:
+	var sum := Vector3.ZERO
+	for x in range(-reach, reach + 1):
+		for y in range(-reach, reach + 1):
+			for z in range(-reach, reach + 1):
+				if cells.has(p + Vector3i(x, y, z)):
+					sum -= Vector3(x, y, z)
+	return sum.normalized()
+
+
 ## `soft` adds the wide shadow and a gentle top-to-bottom tone. It suits models made as one piece.
-func build(soft := false) -> ArrayMesh:
+## `round` > 0 lights every cube as if the surface were smooth (looked up that many cubes away), so stair steps
+## stop catching light one by one. The cube shapes stay.
+func build(soft := false, round := 0) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -76,6 +89,9 @@ func build(soft := false) -> ArrayMesh:
 		# A small fixed tint per cube keeps large areas from looking flat.
 		var tint := 1.0 + (float(absi(hash(p)) % 1000) / 1000.0 - 0.5) * 0.13
 		var base := cells[p]
+		var smooth := Vector3.ZERO
+		if round > 0 and DIRS.any(func(d: Vector3i) -> bool: return not cells.has(p + d)):
+			smooth = _round_normal(p, round)
 		for n in DIRS:
 			if cells.has(p + n):
 				continue
@@ -97,7 +113,7 @@ func build(soft := false) -> ArrayMesh:
 				# Shadows stay warm, and pure white (eye highlights) is never shaded.
 				var shade := 1.0 if base == Color.WHITE else AO[level] * tint * tone
 				verts.append(center(p) + Vector3(n + su + sv) * 0.5)
-				normals.append(Vector3(n))
+				normals.append(Vector3(n) if smooth == Vector3.ZERO else (smooth * 3.0 + Vector3(n)).normalized())
 				uvs.append(Vector2(corner))
 				colors.append(Color(base.r * pow(shade, 0.6), base.g * shade, base.b * pow(shade, 1.25)))
 			# Split along the brighter diagonal so corner shadows stay even.
