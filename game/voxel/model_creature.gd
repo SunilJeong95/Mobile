@@ -24,5 +24,5 @@ func _init(name: String) -> void:
 				i += 1
 
 
-func build() -> ArrayMesh:
-	return grid.build()
+func build(round := 0) -> ArrayMesh:
+	return grid.build(false, round)

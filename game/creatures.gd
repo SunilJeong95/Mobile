@@ -1,6 +1,10 @@
 extends Node3D
 ## Contact sheet of generated creatures.
 ## godot --path game --resolution 1800x1400 creatures.tscn -- --out=FILE.png [--seed=1] [--species=dog,frog] [--grid=6x4] [--hybrid] [--back] [--shadow]
+## --edge=0.03 sets how dark the lines between cubes are (default 0.07).
+## --yaw=0 turns every creature to that angle in radians (0 = facing the camera).
+## --round=2 lights model cubes as if the surface were smooth.
+## --same-height shows every model at the same height, to compare models made with different cube counts.
 ## --models=cat,dog shows the creatures made entirely by the image-to-3D model instead.
 ## --hybrid uses bodies shaped by an image-to-3D model where there is one.
 ## --shadow draws flat black shapes: species must be recognisable from these alone.
@@ -14,6 +18,7 @@ func _ready() -> void:
 	var first := 1
 	var only := ""
 	var models := PackedStringArray()
+	var round := 0
 	var hybrid := "--hybrid" in OS.get_cmdline_user_args()
 	var shadow := "--shadow" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
@@ -22,17 +27,20 @@ func _ready() -> void:
 		if arg.begins_with("--grid="):
 			_columns = int(arg.trim_prefix("--grid=").get_slice("x", 0))
 			_rows = int(arg.get_slice("x", 1))
+		if arg.begins_with("--round="): round = int(arg.trim_prefix("--round="))
 		if arg.begins_with("--models="): models = arg.trim_prefix("--models=").split(",")
 		if arg.begins_with("--species="): only = arg.trim_prefix("--species=")
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	_stage()
 	var material := ShaderMaterial.new()
 	material.shader = load("res://voxel/voxel.gdshader")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--edge="): material.set_shader_parameter("edge", float(arg.trim_prefix("--edge=")))
 	var black := StandardMaterial3D.new()
 	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	black.albedo_color = Color("2b1b14")
 	for i in models.size():
-		_place(ModelCreature.new(models[i]).build(), i, black if shadow else material)
+		_place(ModelCreature.new(models[i]).build(round), i, black if shadow else material, 64.0 if "--same-height" in OS.get_cmdline_user_args() else 0.0)
 	for i in 0 if models else _columns * _rows:
 		# Two of each species unless one is asked for.
 		var wanted := only.split(",") if only else PackedStringArray(Creature.SPECIES)
@@ -48,13 +56,19 @@ func _ready() -> void:
 		get_tree().quit()
 
 
-func _place(mesh: ArrayMesh, i: int, material: Material) -> void:
+## `height` > 0 scales the mesh to that many units tall, so models of finer cubes show at the same size.
+func _place(mesh: ArrayMesh, i: int, material: Material, height := 0.0) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.material_override = material
 	var box := mesh.get_aabb()
+	if height > 0.0:
+		node.scale = Vector3.ONE * height / box.size.y
+		box = Transform3D(Basis.from_scale(node.scale), Vector3.ZERO) * box
 	node.position = Vector3((i % _columns - (_columns - 1) / 2.0) * 58.0, ((_rows - 1) / 2.0 - i / _columns) * 70.0 - box.get_center().y, 0)
 	node.rotation.y = 2.6 if "--back" in OS.get_cmdline_user_args() else -0.5
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--yaw="): node.rotation.y = float(arg.trim_prefix("--yaw="))
 	add_child(node)
 	if material is ShaderMaterial:
 		add_child(_ground_shadow(node.position, box))
