@@ -1,6 +1,7 @@
 extends Node3D
 ## Contact sheet of generated creatures.
-## godot --path game --resolution 1800x1400 creatures.tscn -- --out=FILE.png [--seed=1] [--species=bear] [--grid=6x4] [--shadow]
+## godot --path game --resolution 1800x1400 creatures.tscn -- --out=FILE.png [--seed=1] [--species=dog,frog] [--grid=6x4] [--hybrid] [--back] [--shadow]
+## --hybrid uses bodies shaped by an image-to-3D model where there is one.
 ## --shadow draws flat black shapes: species must be recognisable from these alone.
 
 var _columns := 6
@@ -11,6 +12,7 @@ func _ready() -> void:
 	var out := ""
 	var first := 1
 	var only := ""
+	var hybrid := "--hybrid" in OS.get_cmdline_user_args()
 	var shadow := "--shadow" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="): out = arg.trim_prefix("--out=")
@@ -28,13 +30,15 @@ func _ready() -> void:
 	black.albedo_color = Color("2b1b14")
 	for i in _columns * _rows:
 		# Two of each species unless one is asked for.
-		var creature := Creature.new(first + i, only if only else Creature.SPECIES[i % Creature.SPECIES.size()])
+		var wanted := only.split(",") if only else PackedStringArray(Creature.SPECIES)
+		var kind := wanted[i / _columns % wanted.size()] if wanted.size() > 1 and only else wanted[i % wanted.size()]
+		var creature: Creature = HybridCreature.new(first + i, kind) if hybrid and HybridCreature.has_base(kind) else Creature.new(first + i, kind)
 		var node := MeshInstance3D.new()
 		node.mesh = creature.build()
 		node.material_override = black if shadow else material
 		var box := node.mesh.get_aabb()
 		node.position = Vector3((i % _columns - (_columns - 1) / 2.0) * 58.0, ((_rows - 1) / 2.0 - i / _columns) * 70.0 - box.get_center().y, 0)
-		node.rotation.y = -0.5
+		node.rotation.y = 2.6 if "--back" in OS.get_cmdline_user_args() else -0.5
 		add_child(node)
 		if not shadow:
 			add_child(_ground_shadow(node.position, box))
