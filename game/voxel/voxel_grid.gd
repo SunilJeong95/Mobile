@@ -43,12 +43,35 @@ func paint(color: Color, where: Callable) -> void:
 			cells[p] = color
 
 
-func build() -> ArrayMesh:
+## Directions for the wide shadow: how much of the open side of a face is blocked nearby.
+const RAYS: Array[Vector3] = [
+	Vector3(0, 0, 1), Vector3(0.7, 0, 0.7), Vector3(-0.7, 0, 0.7), Vector3(0, 0.7, 0.7), Vector3(0, -0.7, 0.7),
+	Vector3(0.6, 0.6, 0.5), Vector3(-0.6, 0.6, 0.5), Vector3(0.6, -0.6, 0.5), Vector3(-0.6, -0.6, 0.5),
+]
+
+
+## 0 = open sky, 1 = buried. Looks up to nine cubes away, so chins and arms cast soft shade.
+func _blocked(p: Vector3i, n: Vector3i, u: Vector3i, v: Vector3i) -> float:
+	var sum := 0.0
+	for ray in RAYS:
+		var d := Vector3(u) * ray.x + Vector3(v) * ray.y + Vector3(n) * ray.z
+		for step: float in [2.0, 4.0, 6.5, 9.0]:
+			if cells.has(Vector3i((center(p) + d * step).floor())):
+				sum += 1.0 - step * 0.08
+				break
+	return sum / RAYS.size()
+
+
+## `soft` adds the wide shadow and a gentle top-to-bottom tone. It suits models made as one piece.
+func build(soft := false) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var uvs := PackedVector2Array()
 	var index := PackedInt32Array()
+	var top := 1.0
+	for p: Vector3i in cells:
+		top = maxf(top, p.y)
 	for p: Vector3i in cells:
 		# A small fixed tint per cube keeps large areas from looking flat.
 		var tint := 1.0 + (float(absi(hash(p)) % 1000) / 1000.0 - 0.5) * 0.13
@@ -59,6 +82,9 @@ func build() -> ArrayMesh:
 			var u := Vector3i(n.y, n.z, n.x).abs()
 			var v := Vector3i(Vector3(n).cross(Vector3(u)))
 			var start := verts.size()
+			var tone := 1.0
+			if soft:
+				tone = (1.0 - 0.55 * _blocked(p, n, u, v)) * lerpf(0.9, 1.04, p.y / top)
 			var ao := PackedFloat32Array()
 			for corner: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0)]:
 				var su := u * (corner.x * 2 - 1)
@@ -69,7 +95,7 @@ func build() -> ArrayMesh:
 				var level := 0 if a and b else 3 - int(a) - int(b) - int(c)
 				ao.append(AO[level])
 				# Shadows stay warm, and pure white (eye highlights) is never shaded.
-				var shade := 1.0 if base == Color.WHITE else AO[level] * tint
+				var shade := 1.0 if base == Color.WHITE else AO[level] * tint * tone
 				verts.append(center(p) + Vector3(n + su + sv) * 0.5)
 				normals.append(Vector3(n))
 				uvs.append(Vector2(corner))

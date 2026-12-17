@@ -1,10 +1,10 @@
 extends Node3D
 ## Contact sheet of generated creatures.
-## godot --path game --resolution 1800x1400 creatures.tscn -- --out=FILE.png [--seed=1] [--species=bear] [--shadow]
+## godot --path game --resolution 1800x1400 creatures.tscn -- --out=FILE.png [--seed=1] [--species=bear] [--grid=6x4] [--shadow]
 ## --shadow draws flat black shapes: species must be recognisable from these alone.
 
-const COLUMNS := 6
-const ROWS := 4
+var _columns := 6
+var _rows := 4
 
 
 func _ready() -> void:
@@ -15,6 +15,9 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="): out = arg.trim_prefix("--out=")
 		if arg.begins_with("--seed="): first = int(arg.trim_prefix("--seed="))
+		if arg.begins_with("--grid="):
+			_columns = int(arg.trim_prefix("--grid=").get_slice("x", 0))
+			_rows = int(arg.get_slice("x", 1))
 		if arg.begins_with("--species="): only = arg.trim_prefix("--species=")
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	_stage()
@@ -23,16 +26,18 @@ func _ready() -> void:
 	var black := StandardMaterial3D.new()
 	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	black.albedo_color = Color("2b1b14")
-	for i in COLUMNS * ROWS:
+	for i in _columns * _rows:
 		# Two of each species unless one is asked for.
 		var creature := Creature.new(first + i, only if only else Creature.SPECIES[i % Creature.SPECIES.size()])
 		var node := MeshInstance3D.new()
 		node.mesh = creature.build()
 		node.material_override = black if shadow else material
 		var box := node.mesh.get_aabb()
-		node.position = Vector3((i % COLUMNS - (COLUMNS - 1) / 2.0) * 58.0, ((ROWS - 1) / 2.0 - i / COLUMNS) * 70.0 - box.get_center().y, 0)
+		node.position = Vector3((i % _columns - (_columns - 1) / 2.0) * 58.0, ((_rows - 1) / 2.0 - i / _columns) * 70.0 - box.get_center().y, 0)
 		node.rotation.y = -0.5
 		add_child(node)
+		if not shadow:
+			add_child(_ground_shadow(node.position, box))
 		print(first + i, " ", creature.species, " ", creature.pattern, " ", creature.eyes, " ", creature.hat, " ", creature.item)
 	if out:
 		for i in 4:
@@ -48,18 +53,47 @@ func _stage() -> void:
 	env.background_color = Color("faf4ea")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("fff6f0")
-	env.ambient_light_energy = 0.7
+	env.ambient_light_energy = 0.62
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, -28, 0)
-	sun.light_energy = 0.75
+	sun.light_energy = 0.95
+	sun.shadow_enabled = true
+	sun.shadow_opacity = 0.45
+	sun.shadow_blur = 2.5
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 700.0
 	add_child(sun)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = ROWS * 70.0
+	camera.size = _rows * 70.0
 	camera.position = Vector3(0, 50, 300)
 	camera.far = 900.0
 	add_child(camera)
 	camera.look_at(Vector3.ZERO)
+
+
+## A soft dark patch under the feet, so the creature stands on something.
+func _ground_shadow(at: Vector3, box: AABB) -> MeshInstance3D:
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(0.35, 0.22, 0.12, 0.55), Color(0.35, 0.22, 0.12, 0.28), Color(0.35, 0.22, 0.12, 0.0)])
+	fade.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	var texture := GradientTexture2D.new()
+	texture.gradient = fade
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_texture = texture
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(50, 46)
+	var node := MeshInstance3D.new()
+	node.mesh = plane
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.position = at + Vector3(2, box.position.y - 0.3, 0)
+	return node
