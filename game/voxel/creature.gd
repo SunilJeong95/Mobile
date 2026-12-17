@@ -76,6 +76,7 @@ var _iris: Color
 var _head: Vector3
 var _ear: float
 var _jaw: float
+var _form: Array
 var _pose: String
 var _c: Vector3  ## Centre of the head.
 var _hold: Vector3  ## Where a held item sits.
@@ -87,11 +88,11 @@ func _init(creature_seed: int, forced_species := "") -> void:
 	_noise.seed = _rng.randi()
 	_noise.frequency = _rng.randf_range(0.07, 0.13)
 	species = forced_species if forced_species else _pick(SPECIES)
-	var form: Array = FORMS[species]
-	_pose = form[0]
-	_c = form[1]
+	_form = FORMS[species]
+	_pose = _form[0]
+	_c = _form[1]
 	# Mostly the colours of the species, sometimes any colour at all.
-	coat = COATS[_pick(form[6])] if _rng.randf() < 0.6 else _pick(COATS)
+	coat = COATS[_pick(_form[6])] if _rng.randf() < 0.6 else _pick(COATS)
 	pattern = _pick(PATTERNS)
 	eyes = _pick(EYES)
 	hat = _pick(HATS)
@@ -103,7 +104,7 @@ func _init(creature_seed: int, forced_species := "") -> void:
 	_second = Color(coat[1])
 	_belly = Color(coat[2])
 	_iris = Color(_pick(IRIS))
-	_head = form[2] * Vector3(_rng.randf_range(0.94, 1.06), _rng.randf_range(0.95, 1.05), 1.0)
+	_head = _form[2] * Vector3(_rng.randf_range(0.94, 1.06), _rng.randf_range(0.95, 1.05), 1.0)
 	_ear = _rng.randf_range(0.85, 1.25)
 	_jaw = _rng.randf_range(0.0, 2.0)
 
@@ -381,7 +382,6 @@ func _foot(c: Vector3, r: Vector3, angle: float, color: Color) -> void:
 
 
 func _face() -> void:
-	var form: Array = FORMS[species]
 	var fz := _c.z + _head.z  # front of the face
 	var at := func(p: Vector3) -> Vector3: return p - _c
 	var front := func(p: Vector3) -> bool: return p.z > _c.z + 3.0 and absf(p.y - _c.y) < _head.y + 8.0
@@ -424,11 +424,11 @@ func _face() -> void:
 		"penguin", "owl":
 			var r := 6.5 if species == "penguin" else 8.2
 			_g.paint(_belly, func(p: Vector3) -> bool:
-				return front.call(p) and Vector2(absf(p.x) - form[3], p.y - _c.y - form[4]).length() <= r)
-			nose = Vector3(0, _c.y + form[4] - 4.0, fz + 0.5)
+				return front.call(p) and Vector2(absf(p.x) - _form[3], p.y - _c.y - _form[4]).length() <= r)
+			nose = Vector3(0, _c.y + _form[4] - 4.0, fz + 0.5)
 		"frog":
 			_g.paint(_belly, func(p: Vector3) -> bool: return front.call(p) and p.y < _c.y - 3.0)
-	var small: bool = form[5] < 0.82
+	var small: bool = _form[5] < 0.82
 	if species != "owl":
 		for side: int in [-1, 1]:
 			_stamp([".pppp.", "pppppp", ".pppp."] if not small else ["pppp", "pppp"], side * roundf(cheek.x), _c.y + cheek.y)
@@ -436,7 +436,7 @@ func _face() -> void:
 	if small:
 		art = SMALL_EYES.get(art, art)
 	for side: int in [-1, 1]:
-		_stamp(EYE_ART[art], side * roundf(form[3]), _c.y + form[4])
+		_stamp(EYE_ART[art], side * roundf(_form[3]), _c.y + _form[4])
 	_mouth(nose)
 
 
@@ -493,7 +493,7 @@ func _headwear() -> void:
 	var green := Color("6fbe44")
 	var deep := Color("3f8c2e")
 	var always := func(_p: Vector3) -> bool: return true
-	var brow: float = _c.y + FORMS[species][4] + 5.5  # hats never cover the eyes
+	var brow: float = _c.y + _form[4] + 5.5  # hats never cover the eyes
 	var cap := func(color: Color, low: float, dome: float) -> void:
 		var rim := low if species == "frog" else maxf(low, brow)
 		_g.fill(Vector3i(-25, 10, -18), Vector3i(24, 72, 28), color, func(p: Vector3) -> bool:
@@ -557,12 +557,12 @@ func _held() -> void:
 	var c := _hold
 	match item:
 		"flower":
-			_g.fill(Vector3i(-1, int(c.y) - 6, int(c.z)), Vector3i(0, int(c.y) - 2, int(c.z)), Color("3f8c2e"), func(_p: Vector3) -> bool: return true)
+			_g.fill(Vector3i(int(c.x) - 1, maxi(0, int(c.y) - 6), int(c.z)), Vector3i(int(c.x), int(c.y) - 2, int(c.z)), Color("3f8c2e"), func(_p: Vector3) -> bool: return true)
 			_blossom(c + Vector3(0, 1.0, 0), Color("ff86a8") if _rng.randf() < 0.5 else Color("8fb8ff"))
 		"book":
 			_g.ellipsoid(c, Vector3(5.0, 4.0, 1.6), Color("3f6fae"), 9.0)
 			_g.ellipsoid(c + Vector3(0.6, 0, 0), Vector3(4.6, 3.4, 0.6), Color("fffaf0"), 9.0)
-			_g.paint(Color("ffd04a"), func(p: Vector3) -> bool: return p.z > c.z + 1.0 and absf(p.x) + absf(p.y - c.y) < 2.2 and absf(p.z - c.z) < 2.5)
+			_g.paint(Color("ffd04a"), func(p: Vector3) -> bool: return p.z > c.z + 1.0 and absf(p.x - c.x) + absf(p.y - c.y) < 2.2 and absf(p.z - c.z) < 2.5)
 		"lantern":
 			_g.ellipsoid(c, Vector3(3.2, 3.8, 2.2), Color("ffb02e"), 3.0)
 			for y: float in [-3.6, 3.6]:
@@ -570,7 +570,7 @@ func _held() -> void:
 		"fish":
 			_g.ellipsoid(c, Vector3(4.8, 2.6, 1.6), Color("79b7e0"))
 			_g.ellipsoid(c + Vector3(5.2, 0, 0), Vector3(1.6, 2.8, 1.0), Color("4d86b5"))
-			_g.cells[Vector3i(-3, int(c.y), int(c.z) + 2)] = DARK
+			_g.cells[Vector3i(int(c.x) - 3, int(c.y), int(c.z) + 2)] = DARK
 		"heart":
 			for side: int in [-1, 1]:
 				_g.ellipsoid(c + Vector3(side * 1.9, 1.2, 0), Vector3(2.5, 2.5, 1.6), Color("f0566a"))
