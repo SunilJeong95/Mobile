@@ -1,6 +1,7 @@
 extends Node3D
 ## Contact sheet of generated creatures.
 ## godot --path game --resolution 1800x1400 creatures.tscn -- --out=FILE.png [--seed=1] [--species=dog,frog] [--grid=6x4] [--hybrid] [--back] [--shadow]
+## --models=cat,dog shows the creatures made entirely by the image-to-3D model instead.
 ## --hybrid uses bodies shaped by an image-to-3D model where there is one.
 ## --shadow draws flat black shapes: species must be recognisable from these alone.
 
@@ -12,6 +13,7 @@ func _ready() -> void:
 	var out := ""
 	var first := 1
 	var only := ""
+	var models := PackedStringArray()
 	var hybrid := "--hybrid" in OS.get_cmdline_user_args()
 	var shadow := "--shadow" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
@@ -20,6 +22,7 @@ func _ready() -> void:
 		if arg.begins_with("--grid="):
 			_columns = int(arg.trim_prefix("--grid=").get_slice("x", 0))
 			_rows = int(arg.get_slice("x", 1))
+		if arg.begins_with("--models="): models = arg.trim_prefix("--models=").split(",")
 		if arg.begins_with("--species="): only = arg.trim_prefix("--species=")
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	_stage()
@@ -28,20 +31,14 @@ func _ready() -> void:
 	var black := StandardMaterial3D.new()
 	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	black.albedo_color = Color("2b1b14")
-	for i in _columns * _rows:
+	for i in models.size():
+		_place(ModelCreature.new(models[i]).build(), i, black if shadow else material)
+	for i in 0 if models else _columns * _rows:
 		# Two of each species unless one is asked for.
 		var wanted := only.split(",") if only else PackedStringArray(Creature.SPECIES)
 		var kind := wanted[i / _columns % wanted.size()] if wanted.size() > 1 and only else wanted[i % wanted.size()]
 		var creature: Creature = HybridCreature.new(first + i, kind) if hybrid and HybridCreature.has_base(kind) else Creature.new(first + i, kind)
-		var node := MeshInstance3D.new()
-		node.mesh = creature.build()
-		node.material_override = black if shadow else material
-		var box := node.mesh.get_aabb()
-		node.position = Vector3((i % _columns - (_columns - 1) / 2.0) * 58.0, ((_rows - 1) / 2.0 - i / _columns) * 70.0 - box.get_center().y, 0)
-		node.rotation.y = 2.6 if "--back" in OS.get_cmdline_user_args() else -0.5
-		add_child(node)
-		if not shadow:
-			add_child(_ground_shadow(node.position, box))
+		_place(creature.build(), i, black if shadow else material)
 		print(first + i, " ", creature.species, " ", creature.pattern, " ", creature.eyes, " ", creature.hat, " ", creature.item)
 	if out:
 		for i in 4:
@@ -49,6 +46,18 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(out)
 		get_tree().quit()
+
+
+func _place(mesh: ArrayMesh, i: int, material: Material) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	var box := mesh.get_aabb()
+	node.position = Vector3((i % _columns - (_columns - 1) / 2.0) * 58.0, ((_rows - 1) / 2.0 - i / _columns) * 70.0 - box.get_center().y, 0)
+	node.rotation.y = 2.6 if "--back" in OS.get_cmdline_user_args() else -0.5
+	add_child(node)
+	if material is ShaderMaterial:
+		add_child(_ground_shadow(node.position, box))
 
 
 func _stage() -> void:
