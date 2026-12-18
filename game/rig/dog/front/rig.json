@@ -1,0 +1,75 @@
+{
+ "canvas": [
+  819,
+  878
+ ],
+ "feet": [
+  409.5,
+  877.0
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "pivot": [
+    409.5,
+    877.0
+   ]
+  },
+  {
+   "name": "head_front",
+   "pivot": [
+    403.5,
+    477.0
+   ]
+  },
+  {
+   "name": "head_blink",
+   "pivot": [
+    403.5,
+    477.0
+   ]
+  },
+  {
+   "name": "head_happy",
+   "pivot": [
+    403.5,
+    477.0
+   ]
+  },
+  {
+   "name": "head_sleep",
+   "pivot": [
+    403.5,
+    477.0
+   ]
+  },
+  {
+   "name": "head_hat_front",
+   "pivot": [
+    403.5,
+    477.0
+   ]
+  },
+  {
+   "name": "head_hat_blink",
+   "pivot": [
+    403.5,
+    477.0
+   ]
+  },
+  {
+   "name": "head_hat_happy",
+   "pivot": [
+    403.5,
+    477.0
+   ]
+  },
+  {
+   "name": "head_hat_sleep",
+   "pivot": [
+    403.5,
+    477.0
+   ]
+  }
+ ]
+}
