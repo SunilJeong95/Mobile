@@ -22,6 +22,8 @@ it looks natural and does not cost a new picture per frame.
   Cost: 2 pictures per item per look (front, side), made automatically.
 - Plan updated: [game-plan.md §13, §7](../../../docs/design/game-plan.md).
 
+**Correction (round 30):** the front head in `dog_rig_demo.mp4` is cut at the forehead by mistake, so blink and happy do not show.
+
 ## Not done yet
 
 - Legs swing as one stiff piece (two joints per leg would help); front ↔ side switch has no in-between turn.

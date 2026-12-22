@@ -78,47 +78,49 @@ def hat_mask(rgb):
 
 
 def align(src_c, red):
-    """The model sometimes redraws the head a little bigger or shifted. Find the scale and shift that put the
-    redraw's head (below the item) back onto the original's, and return the redraw warped by it."""
+    """The model sometimes redraws the head bigger or shifted. Find the scale and shift that put the redraw's head
+    back onto the original's and return the redraw warped by it. The two outlines are compared everywhere except
+    where the redraw has the item (under it the original head is meant to be hidden): face, cheeks, ears, sides."""
     s = src_c.shape[0]
     q = 4
     small = lambda m: np.array(Image.fromarray((m * 255).astype('uint8')).resize((s // q, s // q), Image.BILINEAR)) > 127
     bg = np.linalg.norm(red - BLUE, axis=2) < 45
     r, g, b = red[..., 0], red[..., 1], red[..., 2]
     item = ((r > 70) & (r > g * 1.8) & (r > b * 1.8)) | ((red.min(2) > 140) & (red.max(2) - red.min(2) < 60))
-    item &= ~bg
+    item = ndi.binary_dilation(item & ~bg, iterations=s // 100)
     if not item.any():
         return red
-    low = int(np.percentile(np.where(item)[0], 99)) + s // 30
     a = small(src_c[..., 3] > 128)
-    rf = (~bg).astype(float)
+
+    def warp(m, k, dx=0, dy=0, mode=Image.BILINEAR):
+        # scale about the crop's bottom centre (the neck stays put), then shift
+        return Image.fromarray(m).transform((s, s), Image.AFFINE, (1 / k, 0, s / 2 - s / 2 / k - dx / k, 0, 1 / k,
+                                                                     s - s / k - dy / k), mode)
+
+    def score(w, it):
+        keep = ~it
+        return (w & a & keep).sum() / max(((w | a) & keep).sum(), 1)
+
+    fg8, it8 = ((~bg) * 255).astype('uint8'), (item * 255).astype('uint8')
     best = (-1, 1.0, 0, 0)
-    for k in np.arange(.8, 1.21, .02):
-        # scale about the crop's bottom centre (the neck stays put)
-        m = Image.fromarray((rf * 255).astype('uint8')).transform(
-            (s, s), Image.AFFINE, (1 / k, 0, s / 2 - s / 2 / k, 0, 1 / k, s - s / k), Image.BILINEAR)
-        m = small(np.array(m) / 255. > .5)
-        for dy in range(-8, 9):
-            for dx in range(-12, 13):
-                w = np.roll(np.roll(m, dy, 0), dx, 1)
-                # compare only below the item, where the head should be unchanged
-                rows = slice(low // q + 2, None)
-                inter = (w[rows] & a[rows]).sum()
-                union = (w[rows] | a[rows]).sum()
-                iou = inter / max(union, 1)
-                if iou > best[0]:
-                    best = (iou, k, dx * q, dy * q)
+    for k in np.arange(.74, 1.27, .02):
+        m = small(np.array(warp(fg8, k)) > 127)
+        it = small(np.array(warp(it8, k)) > 127)
+        for dy in range(-12, 13):
+            for dx in range(-16, 17):
+                v = score(np.roll(np.roll(m, dy, 0), dx, 1), np.roll(np.roll(it, dy, 0), dx, 1))
+                if v > best[0]:
+                    best = (v, k, dx * q, dy * q)
     iou, k, dx, dy = best
-    rows = slice(low // q + 2, None)
-    m0 = small(rf > .5)
-    same = (m0[rows] & a[rows]).sum() / max((m0[rows] | a[rows]).sum(), 1)
+    same = score(small(~bg), small(item))
     print('   redraw scale', round(float(k), 2), 'shift', dx, dy, 'match', round(float(iou), 3), 'as drawn', round(float(same), 3))
-    if iou < .85 or iou < same + .03:
+    if iou < .8 or iou < same + .02:
         return red
-    out = Image.fromarray(red.clip(0, 255).astype('uint8')).transform(
-        (s, s), Image.AFFINE, (1 / k, 0, s / 2 - s / 2 / k - dx / k, 0, 1 / k, s - s / k - dy / k), Image.BICUBIC,
-        fillcolor=tuple(int(v) for v in BLUE))
-    return np.array(out).astype(float)
+    out = warp(red.clip(0, 255).astype('uint8'), k, dx, dy, Image.BICUBIC)
+    out = np.array(out).astype(float)
+    # warping leaves black where the redraw had nothing: that is background
+    out[np.array(warp(np.full((s, s), 255, 'uint8'), k, dx, dy)) < 128] = BLUE
+    return out
 
 
 def patch(src_c, redraw, back=False):

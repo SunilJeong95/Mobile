@@ -9,60 +9,146 @@
  ],
  "parts": [
   {
+   "name": "trunk",
+   "pivot": [
+    268.5,
+    703.0
+   ],
+   "node": true
+  },
+  {
    "name": "far_hind",
    "pivot": [
     223.0,
     750.8
-   ]
+   ],
+   "parent": "trunk"
+  },
+  {
+   "name": "far_hind_low",
+   "pivot": [
+    223.0,
+    815.9
+   ],
+   "parent": "far_hind",
+   "behind": true
   },
   {
    "name": "far_front",
    "pivot": [
     392.0,
     750.8
-   ]
+   ],
+   "parent": "trunk"
+  },
+  {
+   "name": "far_front_low",
+   "pivot": [
+    392.0,
+    815.9
+   ],
+   "parent": "far_front",
+   "behind": true
   },
   {
    "name": "tail",
    "pivot": [
     137.0,
     689.5
-   ]
+   ],
+   "parent": "trunk"
+  },
+  {
+   "name": "tail_tip",
+   "pivot": [
+    115.5,
+    688.0
+   ],
+   "parent": "tail",
+   "behind": true
   },
   {
    "name": "body",
    "pivot": [
     339.5,
     847.0
-   ]
+   ],
+   "parent": "trunk"
   },
   {
    "name": "hind",
    "pivot": [
     187.0,
     750.8
-   ]
+   ],
+   "parent": "trunk"
+  },
+  {
+   "name": "hind_low",
+   "pivot": [
+    187.0,
+    815.9
+   ],
+   "parent": "hind",
+   "behind": true
   },
   {
    "name": "front",
    "pivot": [
     356.0,
     750.8
-   ]
+   ],
+   "parent": "trunk"
+  },
+  {
+   "name": "front_low",
+   "pivot": [
+    356.0,
+    815.9
+   ],
+   "parent": "front",
+   "behind": true
+  },
+  {
+   "name": "neck",
+   "pivot": [
+    306.0,
+    626.0
+   ],
+   "node": true,
+   "parent": "trunk"
   },
   {
    "name": "head",
    "pivot": [
     306.0,
     626.0
-   ]
+   ],
+   "parent": "neck"
   },
   {
    "name": "head_hat",
    "pivot": [
     306.0,
     626.0
-   ]
+   ],
+   "parent": "neck"
+  },
+  {
+   "name": "ear",
+   "pivot": [
+    393.0,
+    343.4
+   ],
+   "parent": "neck"
+  },
+  {
+   "name": "hat_over",
+   "pivot": [
+    306.0,
+    626.0
+   ],
+   "parent": "neck"
   }
  ]
 }
